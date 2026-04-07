@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Navidad Matemática: Misión 50 🎄</title>
+    <style>
+        :root {
+            --rojo: #d42426;
+            --verde: #165b33;
+            --oro: #f8b229;
+            --nieve: #f0f0f0;
+            --azul-noche: #1a2a6c;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(to bottom, #051937, #1a2a6c, #004d7a);
+            overflow: hidden;
+            color: #333;
+        }
+
+        /* Efecto de Nieve */
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: white;
+            user-select: none;
+            z-index: 1;
+            pointer-events: none;
+            animation: fall linear infinite;
+        }
+
+        @keyframes fall {
+            to { transform: translateY(105vh); }
+        }
+
+        /* Contenedor Principal */
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            width: 90%;
+            max-width: 450px;
+            padding: 2rem;
+            border-radius: 20px;
+            border: 5px solid var(--oro);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        .screen { display: none; }
+        .active { display: block; animation: fadeIn 0.5s; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { color: var(--rojo); margin-top: 0; font-size: 1.8rem; }
+        h2 { color: var(--verde); }
+
+        /* Botones */
+        .btn-group { display: flex; gap: 10px; margin: 20px 0; }
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            flex: 1;
+        }
+
+        .btn-diff { background: #eee; color: #555; }
+        .btn-diff.selected { background: var(--rojo); color: white; transform: scale(1.05); }
+        
+        .btn-main {
+            background: var(--verde);
+            color: white;
+            width: 100%;
+            font-size: 1.1rem;
+            margin-top: 10px;
+        }
+        .btn-main:hover { filter: brightness(1.2); }
+
+        /* Juego */
+        .stats { display: flex; justify-content: space-between; margin-bottom: 10px; font-weight: bold; }
+        
+        .timer-container {
+            width: 100%;
+            height: 12px;
+            background: #ddd;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        #timer-bar {
+            width: 100%;
+            height: 100%;
+            background: var(--verde);
+            transition: width 0.1s linear;
+        }
+
+        #equation {
+            font-size: 3.5rem;
+            font-weight: 800;
+            margin: 20px 0;
+            color: #222;
+            text-shadow: 1px 1px 0 #fff;
+        }
+
+        input[type="number"] {
+            width: 120px;
+            font-size: 2rem;
+            padding: 10px;
+            border: 3px solid #ddd;
+            border-radius: 10px;
+            text-align: center;
+            outline: none;
+        }
+        input:focus { border-color: var(--oro); }
+
+        /* Resultados */
+        .victory h2 { color: var(--oro); font-size: 2rem; }
+        .score-final { font-size: 1.2rem; margin: 15px 0; }
+
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div id="screen-menu" class="screen active">
+            <h1>🎁 Navidad Matemática</h1>
+            <p>¡Llega a <b>50 puntos</b> para salvar la Navidad!</p>
+            <p>Selecciona dificultad:</p>
+            <div class="btn-group">
+                <button class="btn btn-diff selected" onclick="setDifficulty('facil', this)">Fácil</button>
+                <button class="btn btn-diff" onclick="setDifficulty('medio', this)">Medio</button>
+                <button class="btn btn-diff" onclick="setDifficulty('dificil', this)">Difícil</button>
+            </div>
+            <button class="btn btn-main" onclick="startGame()">¡JUGAR! 🎄</button>
+        </div>
+
+        <div id="screen-game" class="screen">
+            <div class="stats">
+                <span>Meta: <span id="current-score">0</span> / 50</span>
+                <span id="label-diff" style="color: var(--rojo);">FÁCIL</span>
+            </div>
+            <div class="timer-container">
+                <div id="timer-bar"></div>
+            </div>
+            <div id="equation">? + ?</div>
+            <input type="number" id="answer-input" placeholder="?">
+            <button class="btn btn-main" onclick="checkAnswer()" style="margin-top: 20px;">Enviar</button>
+        </div>
+
+        <div id="screen-result" class="screen">
+            <div id="result-content"></div>
+            <button class="btn btn-main" onclick="resetGame()">Volver a empezar 🔄</button>
+        </div>
+    </div>
+
+    <script>
+        let score = 0;
+        let currentDifficulty = 'facil';
+        let timer;
+        let timeLeft;
+        let maxTime;
+        let correctAnswer;
+        
+        const config = {
+            facil: { time: 10, range: 10, ops: ['+'] },
+            medio: { time: 8, range: 25, ops: ['+', '-'] },
+            dificil: { time: 6, range: 12, ops: ['+', '-', '*'] }
+        };
+
+        const screens = document.querySelectorAll('.screen');
+        const input = document.getElementById('answer-input');
+
+        // Manejo de dificultad
+        function setDifficulty(diff, btn) {
+            currentDifficulty = diff;
+            document.querySelectorAll('.btn-diff').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        }
+
+        // Cambio de pantalla
+        function showScreen(id) {
+            screens.forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        // Iniciar Juego
+        function startGame() {
+            score = 0;
+            document.getElementById('current-score').innerText = score;
+            document.getElementById('label-diff').innerText = currentDifficulty.toUpperCase();
+            showScreen('screen-game');
+            generateQuestion();
+        }
+
+        // Generar Operación
+        function generateQuestion() {
+            const settings = config[currentDifficulty];
+            const op = settings.ops[Math.floor(Math.random() * settings.ops.length)];
+            let n1, n2;
+
+            if (op === '*') {
+                n1 = Math.floor(Math.random() * settings.range) + 2;
+                n2 = Math.floor(Math.random() * 10) + 1;
+                correctAnswer = n1 * n2;
+            } else {
+                n1 = Math.floor(Math.random() * settings.range) + 1;
+                n2 = Math.floor(Math.random() * settings.range) + 1;
+                if (op === '-' && n1 < n2) [n1, n2] = [n2, n1];
+                correctAnswer = (op === '+') ? n1 + n2 : n1 - n2;
+            }
+
+            document.getElementById('equation').innerText = `${n1} ${op === '*' ? '×' : op} ${n2}`;
+            input.value = '';
+            input.focus();
+            
+            startTimer(settings.time);
+        }
+
+        // Temporizador
+        function startTimer(seconds) {
+            clearInterval(timer);
+            maxTime = seconds;
+            timeLeft = seconds;
+            updateTimerBar();
+
+            timer = setInterval(() => {
+                timeLeft -= 0.1;
+                updateTimerBar();
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    endGame(false);
+                }
+            }, 100);
+        }
+
+        function updateTimerBar() {
+            const bar = document.getElementById('timer-bar');
+            const percent = (timeLeft / maxTime) * 100;
+            bar.style.width = percent + "%";
+            
+            // Color de la barra según tiempo
+            if (percent > 60) bar.style.background = "var(--verde)";
+            else if (percent > 30) bar.style.background = "var(--oro)";
+            else bar.style.background = "var(--rojo)";
+        }
+
+        // Validar respuesta
+        function checkAnswer() {
+            const userVal = parseInt(input.value);
+            if (isNaN(userVal)) return;
+
+            if (userVal === correctAnswer) {
+                score++;
+                document.getElementById('current-score').innerText = score;
+                if (score >= 50) {
+                    endGame(true);
+                } else {
+                    generateQuestion();
+                }
+            } else {
+                input.value = '';
+                input.classList.add('shake'); // Efecto visual simple (opcional)
+                setTimeout(() => input.classList.remove('shake'), 300);
+            }
+        }
+
+        // Final del juego
+        function endGame(isWin) {
+            clearInterval(timer);
+            const content = document.getElementById('result-content');
+            
+            if (isWin) {
+                content.innerHTML = `
+                    <div class="victory">
+                        <h2>🏆 ¡VICTORIA!</h2>
+                        <p>¡Eres un genio de la Navidad!</p>
+                        <p class="score-final">Lograste los 50 puntos.</p>
+                    </div>`;
+            } else {
+                content.innerHTML = `
+                    <div class="defeat">
+                        <h2>⛄ ¡TIEMPO AGOTADO!</h2>
+                        <p>Los renos se cansaron de esperar.</p>
+                        <p class="score-final">Puntaje final: ${score} / 50</p>
+                    </div>`;
+            }
+            showScreen('screen-result');
+        }
+
+        function resetGame() {
+            showScreen('screen-menu');
+        }
+
+        // Eventos de teclado
+        input.addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') checkAnswer();
+        });
+
+        // Crear Nieve
+        function createSnow() {
+            const container = document.body;
+            for (let i = 0; i < 50; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.innerText = '❄';
+                flake.style.left = Math.random() * 100 + 'vw';
+                flake.style.opacity = Math.random();
+                flake.style.fontSize = (Math.random() * 10 + 10) + 'px';
+                flake.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                flake.style.animationDelay = Math.random() * 5 + 's';
+                container.appendChild(flake);
+            }
+        }
+
+        createSnow();
+    </script>
+</body>
+</html>
